@@ -1,0 +1,12 @@
+# StudyMate AI - Kaggle (NVIDIA T4, CUDA) training environment. Do NOT install locally.
+# Kaggle images ship torch + CUDA; install/upgrade only what is missing.
+# Versions are lower bounds; pin exact versions after the first successful run.
+
+transformers>=4.51.0   # Qwen3 support starts at 4.51
+peft>=0.14.0
+trl>=0.15.0
+accelerate>=1.0.0
+bitsandbytes>=0.45.0   # 4-bit NF4 quantization (QLoRA)
+datasets>=3.0.0
+pyyaml>=6.0
+sentencepiece

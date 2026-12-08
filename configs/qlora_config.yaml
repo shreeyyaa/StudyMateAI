@@ -1,0 +1,72 @@
+# StudyMate AI - QLoRA SFT configuration TEMPLATE for Kaggle NVIDIA T4 (16 GB VRAM).
+# Step 1: template only. Nothing reads or runs this yet. Values are starting
+# points to be tuned after the first smoke run.
+
+project:
+  name: StudyMate AI
+  subtitle: AI Exam Preparation Assistant
+  modes: [study, competitive_exam]
+
+model:
+  name_or_path: Qwen/Qwen3-1.7B
+  trust_remote_code: false
+  max_seq_length: 1024
+  # Qwen3 chat template has a "thinking" mode; training data must use the
+  # NON-thinking format so the model answers directly without <think> blocks.
+  enable_thinking: false
+
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: nf4
+  bnb_4bit_use_double_quant: true
+  # T4 (compute capability 7.5) has NO bfloat16 support -> use float16.
+  bnb_4bit_compute_dtype: float16
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  bias: none
+  task_type: CAUSAL_LM
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+data:
+  train_file: data/processed/train.jsonl
+  validation_file: data/processed/val.jsonl
+  # Only compute loss on the assistant response, not the instruction.
+  train_on_responses_only: true
+  languages: [en, hi, mr]
+
+training:
+  output_dir: /kaggle/working/outputs/studymate-qwen3-1.7b-lora
+  num_train_epochs: 3
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 8   # effective batch size 16
+  learning_rate: 2.0e-4
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.05
+  weight_decay: 0.01
+  max_grad_norm: 0.3
+  optim: paged_adamw_8bit
+  fp16: true
+  bf16: false                      # unsupported on T4
+  gradient_checkpointing: true
+  logging_steps: 5
+  eval_strategy: epoch
+  save_strategy: epoch
+  save_total_limit: 2
+  report_to: none
+  seed: 42
+
+# Adapter-only artifacts (small); the base model is never re-uploaded.
+export:
+  save_adapter_dir: /kaggle/working/outputs/adapter
+  merge_and_save_16bit: false

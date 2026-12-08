@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Secrets / local config
+.env
+.env.*
+*.key
+kaggle.json
+
+# Large artifacts (never commit weights or checkpoints)
+models/*
+!models/.gitkeep
+outputs/*
+!outputs/.gitkeep
+*.safetensors
+*.bin
+*.gguf
+*.pt
+*.pth
+checkpoint-*/
+wandb/
+runs/
+
+# Data: keep samples + placeholders, ignore bulk/raw/processed data
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/uploads/
+vector_store/
+*.faiss
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

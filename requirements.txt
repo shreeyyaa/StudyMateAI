@@ -1,0 +1,18 @@
+# Dependencies for StudyMate AI - AI Exam Preparation Assistant (local, Windows, CPU-only).
+# Target: Python 3.12. No CUDA, no bitsandbytes, no training stack here.
+# GPU/training dependencies live in requirements-train.txt (Kaggle only).
+
+# --- Dataset tooling / tests (Step 1) ---
+pyyaml>=6.0
+pytest>=8.0
+
+# --- Document ingestion (used from Step RAG onward) ---
+pypdf>=4.0
+python-docx>=1.1
+
+# --- UI (used from Step UI onward) ---
+gradio>=6.0,<7    # UI built and tested with 6.33.0 (theme/css are passed to launch() in Gradio 6)
+
+# NOTE: torch / transformers / peft / sentence-transformers are intentionally
+# NOT listed. They are heavy, and are added in later steps only when needed
+# (CPU-only torch wheel for local inference testing).
