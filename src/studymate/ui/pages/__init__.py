@@ -9,6 +9,5 @@ def html(value: str = "", **kwargs) -> gr.HTML:
     return gr.HTML(value, padding=False, container=False, **kwargs)
 
 
-LANG_CHOICES =[("English", "en"), ("हिंदी · Hindi", "hi"), ("मराठी · Marathi", "mr")]
+LANG_CHOICES = [("English", "en"), ("हिंदी · Hindi", "hi"), ("मराठी · Marathi", "mr")]
 DIFFICULTY_CHOICES = [("Easy", "easy"), ("Medium", "medium"), ("Hard", "hard")]
-MODE_CHOICES = [("Study Mode", "study"), ("Competitive Exam Mode", "competitive")]

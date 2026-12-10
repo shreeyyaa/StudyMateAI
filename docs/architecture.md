@@ -1,30 +1,62 @@
 # StudyMate AI - Architecture
 
-_AI Exam Preparation Assistant_
+_AI Study Assistant_
 
-StudyMate AI generates exam-style questions (Q&A and MCQ) in English, Hindi and Marathi.
+StudyMate AI generates study questions (Q&A and MCQ) and explanations in English, Hindi and Marathi.
 It combines **a model we fine-tune ourselves** with **document-grounded retrieval (RAG)**. The fine-tune teaches the
 *skill and format*; RAG supplies the *facts* from the user's own material.
 
 | Concern | Handled by |
 |---|---|
-| Question/MCQ format, difficulty, exam style, language | Fine-tuned LoRA adapter |
+| Question/MCQ format, difficulty, language | Fine-tuned LoRA adapter |
 | Facts, syllabus content | RAG over the uploaded PDF/DOCX/TXT/pasted text |
 
 ## Modes
 
-The UI offers two modes. Both use the same fine-tuned model and the same dataset schema; the mode only selects the
-instruction template and defaults at inference time (no extra training pipeline).
+The application has two sections:
 
-| Mode | Intent | Typical settings |
-|---|---|---|
-| **Study Mode** | Learn and revise the uploaded material | Q&A and MCQ with fuller explanations, easy/medium difficulty, no exam branding |
-| **Competitive Exam Mode** | Practise in real exam style | Exam-style MCQs (`exam_style` such as UPSC/SSC/MPSC), medium/hard difficulty, concise explanations |
+- **Study Mode**: Q&A, MCQ and Explanation generated from the user's own material, with fuller explanations and no
+  exam branding, in English, Hindi or Marathi. The source is a My Library document or pasted text.
+- **My Library**: on-disk storage of PDF/DOCX/TXT notes (`src/studymate/library/`), organised by subject, with search,
+  view, download, delete and backup/restore ZIP. Text is extracted on upload (`pypdf`, `python-docx`); documents without
+  usable text cannot be selected in Study Mode, and Hindi/Marathi PDFs are flagged because their extraction is
+  unreliable (see README, "Document support").
+
+Competitive Exam functionality (exam selection, exam-specific prompts, mock tests) has been removed from the application.
+The training dataset and the trained adapter are unchanged: they still contain competitive-mode records
+(`mode = competitive`, named `exam_style`), so the dataset sections below (4 and 9) still describe both modes. At
+inference the app only builds Study Mode prompts.
+
+## Application architecture (current)
+
+Gradio is the only user-facing UI (dark chat-style design, two sections: Study Mode and My Library).
+
+```
+ Browser ── Gradio UI (src/studymate/ui, scripts/run_ui.py, http://127.0.0.1:7860)
+              ├─ studymate.library: files + extracted text on disk, JSON index (library/)
+              └─ studymate.ui.backend.generate()
+                   ├─ local CUDA GPU + adapter, if present
+                   ├─ else HTTPS + bearer token ─▶ FastAPI, role "model" on Kaggle T4
+                   │    (Qwen3-1.7B 4-bit + LoRA), exposed by a Cloudflare quick tunnel
+                   │    (studymate.inference.remote; STUDYMATE_REMOTE_URL / STUDYMATE_REMOTE_TOKEN)
+                   └─ else "not connected" (no output is invented)
+```
+
+- **UI (`src/studymate/ui/`)**: `app.py` (top pill navigation, language selector, page switching), `pages/study_mode.py`
+  (welcome hero, composer with paperclip + send, task chips, My Library / difficulty pickers, output),
+  `pages/library.py` (upload, grouped list, viewer, backup/restore), `theme.py` + `assets/styles.css` (dark theme).
+- **FastAPI (`src/studymate/api/`)**: kept because the Kaggle GPU model server is this FastAPI app in role `model`
+  (token required: `/api/model/status`, `/api/model/generate`; never forwards requests, never exposes the library,
+  refuses to start without a token of at least 16 characters). The role `app` JSON API (MongoDB/JSON storage) is optional
+  and not used by the Gradio UI.
+- **Remote generation**: the UI sends `source_text, language, task, difficulty`; the model server builds the same
+  prompt and runs the adapter; the UI re-runs the format checks locally. Prompt building and the 300-word limit are
+  computed on both sides from the same code.
 
 ## 1. Components
 
 ```
-                    TRAINING (Kaggle T4, offline)                    INFERENCE (local CPU / any host)
+                    TRAINING (Kaggle T4, offline)                    INFERENCE (original plan; see above for the current app)
  ┌────────────────────────────────────────────────────┐      ┌────────────────────────────────────────────┐
  │ curated JSONL (300 ex.)                            │      │  Gradio UI                                 │
  │   │  validate (src/studymate/data)                  │      │   │ upload PDF/DOCX/TXT or paste text      │
@@ -48,9 +80,11 @@ instruction template and defaults at inference time (no extra training pipeline)
 |---|---|
 | `src/studymate/data/` | Schema constants, record/file validation (implemented in Step 1) |
 | `src/studymate/training/` | Formatting, QLoRA SFT runner, evaluation (later step) |
-| `src/studymate/rag/` | Loaders (PDF/DOCX/TXT), chunking, embeddings, retrieval (later step) |
+| `src/studymate/library/` | My Library: document store (`store.py`) and PDF/DOCX/TXT text extraction (`extract.py`) |
+| `src/studymate/rag/` | Chunking, embeddings, retrieval over library documents (later step) |
 | `src/studymate/inference/` | Model + adapter loading, prompt builder, output parser (later step) |
-| `src/studymate/ui/` | Gradio app (later step) |
+| `src/studymate/api/` | FastAPI: model server on the Kaggle GPU (role `model`); optional JSON API (role `app`) |
+| `src/studymate/ui/` | The Gradio app (the only UI) and `backend.py` (generation entry point, also used by the API) |
 | `configs/qlora_config.yaml` | QLoRA hyperparameter template |
 | `data/samples/` | Committed sample records; `data/raw`, `data/processed` are git-ignored |
 | `scripts/` | `kaggle_gpu_preflight.py`, `validate_dataset.py` |
@@ -118,16 +152,16 @@ will call it at inference time.
 
 ## 5. Inference architecture
 
-1. **Ingest:** PDF (`pypdf`), DOCX (`python-docx`), TXT, or pasted text, normalized to plain text.
+1. **Ingest:** implemented in My Library: PDF (`pypdf`), DOCX (`python-docx`), TXT, or pasted text, normalized to plain text. Until retrieval exists, Study Mode sends the first 300 words.
 2. **Chunk:** ~300-500 token overlapping chunks, with source/page metadata.
 3. **Embed + index:** a small multilingual embedding model on CPU, with an in-memory vector index (no server).
 4. **Retrieve:** top-k chunks for the user's topic/request.
-5. **Prompt:** the same chat template as training; instruction states language, difficulty, task type, exam style; retrieved chunks go in `input`.
+5. **Prompt:** the same chat template as training; Study Mode instruction states language, difficulty and task type; retrieved chunks go in `input`.
 6. **Generate:** Qwen3-1.7B + LoRA adapter (CPU-friendly locally; 4-bit/GPU optional).
 7. **Parse + validate:** reuse the dataset output-format checks. If the output is malformed (e.g. wrong option count), retry once, then show the raw text with a warning.
-8. **UI (Gradio):** upload/paste, language, difficulty, task type, number of questions, exam style; renders questions with a reveal-answer toggle.
+8. **UI (Gradio):** document or pasted text, language, difficulty, task type; shows the output exactly as generated with format-check warnings and the draft label (see "Application architecture").
 
-If no document is supplied, the model generates from the topic alone (relying on parametric knowledge, flagged in the UI as ungrounded).
+Study material is required: Q&A and MCQ need a passage of at least 30 words; topic-only generation is not offered.
 
 ## 6. Evaluation (planned)
 

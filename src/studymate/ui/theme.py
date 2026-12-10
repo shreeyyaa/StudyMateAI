@@ -6,83 +6,70 @@ from pathlib import Path
 
 import gradio as gr
 
-from studymate.ui.components import TONES, icon_uri
+from studymate.ui.components import icon_uri
 
 CSS_PATH = Path(__file__).parent / "assets" / "styles.css"
 
-NAV_ICONS = {"dashboard": "home", "study": "book", "competitive": "trophy", "library": "folder",
-             "results": "chart", "settings": "settings", "help": "help"}
-TILE_ICONS = {"tile-upload": ("upload", "violet"), "tile-generate": ("chat", "blue"),
-              "tile-explain": ("bulb", "amber"), "tile-notes": ("notes", "violet")}
-QUICK_ICONS = {"qa-mock": ("trophy", "amber"), "qa-results": ("chart", "blue"),
-               "qa-progress": ("trend", "blue"), "qa-topics": ("book", "blue")}
+# Icons for buttons (Gradio buttons cannot hold HTML): CSS id -> (icon name, colour).
+BUTTON_ICONS = {
+    "send-btn": ("arrow", "#ffffff"),
+    "attach-btn": ("clip", "#b4b8c8"),
+    "chip-upload": ("upload", "#c9cbd6"),
+}
 
-# Light theme only: the design is specified for a white background.
-FORCE_LIGHT_JS = """
+# Dark mode only: the design is a dark charcoal chat UI. Adds Gradio's `dark` class without a page reload.
+FORCE_DARK_JS = """
 () => {
-  const url = new URL(window.location.href);
-  if (url.searchParams.get('__theme') !== 'light') {
-    url.searchParams.set('__theme', 'light');
-    window.location.replace(url.toString());
-  }
+  document.body.classList.add('dark');
+  document.documentElement.style.colorScheme = 'dark';
 }
 """
 
+_DARK = {
+    "body_background_fill": "#202023",
+    "body_text_color": "#e8e9ef",
+    "block_background_fill": "#26262a",
+    "block_border_color": "rgba(255,255,255,.08)",
+    "block_label_text_color": "#a6a9ba",
+    "block_title_text_color": "#e8e9ef",
+    "input_background_fill": "#2c2c30",
+    "input_border_color": "rgba(255,255,255,.10)",
+    "input_border_color_focus": "#8b6cff",
+    "button_primary_background_fill": "linear-gradient(135deg, #7c5cff 0%, #4f46e5 100%)",
+    "button_primary_background_fill_hover": "linear-gradient(135deg, #8b6cff 0%, #5b52f0 100%)",
+    "button_primary_text_color": "#ffffff",
+    "button_primary_border_color": "transparent",
+    "button_secondary_background_fill": "#2a2a2e",
+    "button_secondary_background_fill_hover": "#24252d",
+    "button_secondary_border_color": "rgba(255,255,255,.12)",
+    "button_secondary_text_color": "#d5d7e2",
+    "checkbox_label_background_fill": "#2a2a2e",
+    "checkbox_label_background_fill_selected": "rgba(139,108,255,.20)",
+    "checkbox_label_border_color": "rgba(255,255,255,.10)",
+    "checkbox_label_border_color_selected": "#8b6cff",
+    "checkbox_label_text_color_selected": "#e6dfff",
+    "checkbox_background_color_selected": "#7c5cff",
+}
+
 
 def make_theme() -> gr.themes.Base:
+    values = {k: v for k, v in _DARK.items()}
+    values.update({f"{k}_dark": v for k, v in _DARK.items()})
     return gr.themes.Base(
         primary_hue=gr.themes.colors.violet,
         secondary_hue=gr.themes.colors.indigo,
         neutral_hue=gr.themes.colors.slate,
         radius_size=gr.themes.sizes.radius_lg,
         font=[gr.themes.GoogleFont("Inter"), "Segoe UI", "system-ui", "sans-serif"],
-    ).set(
-        body_background_fill="#f6f7fb",
-        body_text_color="#1a1d3a",
-        block_background_fill="#ffffff",
-        block_border_color="#eceef6",
-        block_border_width="1px",
-        block_radius="14px",
-        block_shadow="none",
-        block_label_text_color="#4b5075",
-        block_title_text_color="#1a1d3a",
-        input_background_fill="#ffffff",
-        input_border_color="#e3e6f0",
-        input_border_color_focus="#8b6cff",
-        input_radius="10px",
-        button_large_radius="12px",
-        button_small_radius="10px",
-        button_primary_background_fill="linear-gradient(135deg, #7c5cff 0%, #4f46e5 100%)",
-        button_primary_background_fill_hover="linear-gradient(135deg, #6d4aff 0%, #4338ca 100%)",
-        button_primary_text_color="#ffffff",
-        button_primary_border_color="transparent",
-        button_secondary_background_fill="#ffffff",
-        button_secondary_background_fill_hover="#f3f0ff",
-        button_secondary_border_color="#e3e6f0",
-        button_secondary_text_color="#3b3f63",
-        checkbox_label_background_fill="#ffffff",
-        checkbox_label_background_fill_selected="#f1edff",
-        checkbox_label_border_color="#e3e6f0",
-        checkbox_label_border_color_selected="#8b6cff",
-        checkbox_label_text_color_selected="#4c2fd8",
-        checkbox_background_color_selected="#6d4aff",
-        slider_color="#6d4aff",
-    )
+    ).set(block_border_width="1px", block_radius="16px", block_shadow="none", input_radius="12px",
+          button_large_radius="14px", button_small_radius="12px", slider_color="#8b6cff", **values)
 
 
 def icon_css() -> str:
     """Icons for Gradio buttons (which cannot contain HTML) via CSS data URIs."""
     rules = []
-    for key, name in NAV_ICONS.items():
-        rules.append(f"#nav-{key}::before{{background-image:{icon_uri(name, '#aab0e6')}}}")
-        rules.append(f"#nav-{key}.active::before{{background-image:{icon_uri(name, '#ffffff')}}}")
-    for eid, (name, tone) in TILE_ICONS.items():
-        fg, bg = TONES[tone]
-        rules.append(f"#{eid}::before{{background:{bg} {icon_uri(name, fg)} center/26px no-repeat}}")
-    rules.append(f"#tile-upload::before{{background:#efeaff {icon_uri('upload', '#6d4aff')} center/26px no-repeat}}")
-    for eid, (name, tone) in QUICK_ICONS.items():
-        rules.append(f"#{eid}::before{{background-image:{icon_uri(name, TONES[tone][0])}}}")
-    rules.append(f".qa-row::after{{background-image:{icon_uri('chevron', '#6b7194')}}}")
+    for key, (name, colour) in BUTTON_ICONS.items():
+        rules.append(f"#{key}::before{{background-image:{icon_uri(name, colour)}}}")
     return "\n".join(rules)
 
 

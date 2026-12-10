@@ -1,7 +1,7 @@
 [project]
 name = "studymate-ai"
 version = "0.1.0"
-description = "StudyMate AI - AI Exam Preparation Assistant (QLoRA-fine-tuned Qwen3-1.7B, RAG, Gradio)"
+description = "StudyMate AI - AI Study Assistant (QLoRA-fine-tuned Qwen3-1.7B, Gradio UI)"
 requires-python = ">=3.12"
 readme = "README.md"
 

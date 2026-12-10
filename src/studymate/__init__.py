@@ -1,3 +1,3 @@
-"""StudyMate AI - AI Exam Preparation Assistant."""
+"""StudyMate AI - AI Study Assistant."""
 
 __version__ = "0.1.0"
